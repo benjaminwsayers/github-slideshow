@@ -37,7 +37,7 @@ import { createRecognizer, speak, speechRecognitionAvailable, stopSpeaking } fro
 import { fetchLiveWind } from './wind/openMeteo'
 import { playsLike, type WindObservation } from './wind/playsLike'
 
-type Tab = 'caddie' | 'bag' | 'card'
+type Tab = 'caddie' | 'bag' | 'card' | 'setup'
 
 const FAR_YARDS = 3500
 const UNDO_MS = 10_000
@@ -60,7 +60,6 @@ export default function App() {
   const [dismissedTruth, setDismissedTruth] = useState<string[]>(() => loadDismissedClubTruth())
   const [demoPlayer, setDemoPlayer] = useState<LatLng | null>(null)
   const [wind, setWind] = useState<WindObservation>({ speedMph: 0, fromDeg: 0, source: 'fallback' })
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [talkState, setTalkState] = useState<TalkState>('idle')
   const [heard, setHeard] = useState('')
   const [showHeard, setShowHeard] = useState(false)
@@ -118,10 +117,16 @@ export default function App() {
     if (theme) {
       theme.setAttribute(
         'content',
-        settings.display === 'dark' ? '#121513' : settings.display === 'outdoor' ? '#FFFFFF' : '#F5F3EE',
+        tab === 'caddie'
+          ? '#141815'
+          : settings.display === 'dark'
+            ? '#121513'
+            : settings.display === 'outdoor'
+              ? '#FFFFFF'
+              : '#F5F3EE',
       )
     }
-  }, [settings.display])
+  }, [settings.display, tab])
 
   useEffect(() => {
     if (!course) return
@@ -484,9 +489,27 @@ export default function App() {
             showHeard={showHeard}
             memoryLine={memoryLine}
             canUndo={Boolean(undo)}
+            demoMode={settings.demoMode}
+            gpsLive={Boolean(gps.position) && !gps.error}
+            talkState={talkState}
+            typed={typed}
+            holeScore={round.holes[holeNumber - 1]}
             onHole={changeHole}
-            onSetup={() => setSettingsOpen(true)}
             onUndo={applyUndo}
+            onTyped={setTyped}
+            onSubmitTyped={submitTyped}
+            onStartListen={startListen}
+            onStopListen={stopListen}
+            onStopSpeaking={() => {
+              stopSpeaking()
+              setTalkState('idle')
+            }}
+            onLogScore={(patch) => {
+              setRound((prev) => ({
+                ...prev,
+                holes: prev.holes.map((item) => (item.hole === holeNumber ? { ...item, ...patch } : item)),
+              }))
+            }}
           />
         )}
         {tab === 'bag' && (
@@ -510,6 +533,24 @@ export default function App() {
             }}
           />
         )}
+        {tab === 'setup' && (
+          <SettingsSheet
+            embedded
+            course={course}
+            holeNumber={holeNumber}
+            settings={settings}
+            wind={wind}
+            onChange={setSettings}
+            onTee={changeTee}
+            onDemoMode={(on) => {
+              setSettings((prev) => ({ ...prev, demoMode: on }))
+              if (on) setDemoPlayer(hole.tee.position)
+            }}
+            onPlayer={setDemoPlayer}
+            onWindManual={setWind}
+            onClose={() => setTab('caddie')}
+          />
+        )}
         {tab === 'card' && (
           <ScorecardScreen
             course={course}
@@ -530,65 +571,81 @@ export default function App() {
         )}
       </main>
 
-      <div className="dock">
-        {tab !== 'caddie' && (
-          <nav className="tabs" aria-label="Main">
-            <button type="button" onClick={() => setTab('caddie')}>
-              Caddie
-            </button>
-            <button type="button" className={tab === 'bag' ? 'on' : ''} onClick={() => setTab('bag')}>
-              Bag
-            </button>
-            <button type="button" className={tab === 'card' ? 'on' : ''} onClick={() => setTab('card')}>
-              Card
-            </button>
-          </nav>
-        )}
-        <TalkBar
-          state={talkState}
-          heard={heard}
-          typed={typed}
-          onTyped={setTyped}
-          onSubmitTyped={submitTyped}
-          onStartListen={startListen}
-          onStopListen={stopListen}
-          onStopSpeaking={() => {
-            stopSpeaking()
-            setTalkState('idle')
-          }}
-        />
-        {tab === 'caddie' && (
-          <nav className="tabs" aria-label="Main">
-            <button type="button" className="on" onClick={() => setTab('caddie')}>
-              Caddie
-            </button>
-            <button type="button" onClick={() => setTab('bag')}>
-              Bag
-            </button>
-            <button type="button" onClick={() => setTab('card')}>
-              Card
-            </button>
-          </nav>
-        )}
-      </div>
-
-      {settingsOpen && (
-        <SettingsSheet
-          course={course}
-          holeNumber={holeNumber}
-          settings={settings}
-          wind={wind}
-          onChange={setSettings}
-          onTee={changeTee}
-          onDemoMode={(on) => {
-            setSettings((prev) => ({ ...prev, demoMode: on }))
-            if (on) setDemoPlayer(hole.tee.position)
-          }}
-          onPlayer={setDemoPlayer}
-          onWindManual={setWind}
-          onClose={() => setSettingsOpen(false)}
-        />
+      {tab !== 'caddie' && (
+        <div className="dock">
+          <TalkBar
+            state={talkState}
+            heard={heard}
+            typed={typed}
+            onTyped={setTyped}
+            onSubmitTyped={submitTyped}
+            onStartListen={startListen}
+            onStopListen={stopListen}
+            onStopSpeaking={() => {
+              stopSpeaking()
+              setTalkState('idle')
+            }}
+          />
+        </div>
       )}
+
+      <nav className="lg-tabbar" aria-label="Main">
+        <button type="button" className={tab === 'caddie' ? 'on' : ''} onClick={() => setTab('caddie')}>
+          <TabIcon name="caddie" />
+          Caddie
+        </button>
+        <button type="button" className={tab === 'bag' ? 'on' : ''} onClick={() => setTab('bag')}>
+          <TabIcon name="bag" />
+          Bag
+        </button>
+        <button type="button" className={tab === 'card' ? 'on' : ''} onClick={() => setTab('card')}>
+          <TabIcon name="card" />
+          Card
+        </button>
+        <button type="button" className={tab === 'setup' ? 'on' : ''} onClick={() => setTab('setup')}>
+          <TabIcon name="setup" />
+          Setup
+        </button>
+      </nav>
     </div>
   )
+}
+
+function TabIcon({ name }: { name: Tab }) {
+  switch (name) {
+    case 'caddie':
+      return (
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+          <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+        </svg>
+      )
+    case 'bag':
+      return (
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M8 8V6.5A4 4 0 0 1 16 6.5V8" fill="none" stroke="currentColor" strokeWidth="1.7" />
+          <rect x="5" y="8" width="14" height="12" rx="2.5" fill="none" stroke="currentColor" strokeWidth="1.7" />
+        </svg>
+      )
+    case 'card':
+      return (
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <rect x="5" y="4" width="14" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="1.7" />
+          <path d="M8 9h8M8 13h8M8 17h5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      )
+    case 'setup':
+      return (
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path d="M5 7h14M5 12h14M5 17h14" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <circle cx="9" cy="7" r="1.6" fill="currentColor" />
+          <circle cx="15" cy="12" r="1.6" fill="currentColor" />
+          <circle cx="11" cy="17" r="1.6" fill="currentColor" />
+        </svg>
+      )
+    default: {
+      const exhaustive: never = name
+      return exhaustive
+    }
+  }
 }

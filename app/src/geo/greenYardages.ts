@@ -8,6 +8,12 @@ export interface GreenYardages {
   onGreen: boolean
 }
 
+export interface GreenFrontBack {
+  front: LatLng
+  back: LatLng
+  depthYds: number
+}
+
 export function greenYardages(player: LatLng, green: PolygonFeature): GreenYardages {
   const samples = samplePolygon(green.polygon, 1.5)
   const points = samples.length > 0 ? samples : [green.center]
@@ -25,6 +31,31 @@ export function greenYardages(player: LatLng, green: PolygonFeature): GreenYarda
     middle: Math.round(middle),
     back: Math.round(back),
     onGreen,
+  }
+}
+
+export function greenFrontBack(player: LatLng, green: PolygonFeature): GreenFrontBack {
+  const samples = samplePolygon(green.polygon, 1.5)
+  const points = samples.length > 0 ? samples : [green.center]
+  let front = Number.POSITIVE_INFINITY
+  let back = 0
+  let frontPoint = green.center
+  let backPoint = green.center
+  for (const point of points) {
+    const yards = yardsBetween(player, point)
+    if (yards < front) {
+      front = yards
+      frontPoint = point
+    }
+    if (yards > back) {
+      back = yards
+      backPoint = point
+    }
+  }
+  return {
+    front: frontPoint,
+    back: backPoint,
+    depthYds: Math.max(1, Math.round(back - front)),
   }
 }
 

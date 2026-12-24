@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { getNewMillsCourse } from '../src/course/NewMillsCourseProvider'
 import { yardsBetween } from '../src/geo/distance'
-import { buildHoleView, measureFromPlayer, projectPoint, unprojectPoint } from '../src/geo/holeView'
+import {
+  buildHoleView,
+  measureFromPlayer,
+  paddingForFraming,
+  projectPoint,
+  unprojectPoint,
+} from '../src/geo/holeView'
 import { lngLatToWorld, worldToLngLat } from '../src/geo/mercator'
 
 describe('satellite hole view', () => {
@@ -34,6 +40,25 @@ describe('satellite hole view', () => {
     expect(green.x).toBeLessThan(366)
     expect(green.y).toBeGreaterThan(88)
     expect(tee.y).toBeLessThan(640)
+  })
+
+  it('tightens hole framing so tee-to-green fills more of the canvas', () => {
+    const holeView = buildHoleView(course, hole, hole.tee.position, 390, 844)
+    const overview = buildHoleView(
+      course,
+      hole,
+      hole.tee.position,
+      390,
+      844,
+      paddingForFraming('overview'),
+      'overview',
+    )
+    const holeTee = projectPoint(hole.tee.position, holeView)
+    const holeGreen = projectPoint(hole.green.center, holeView)
+    const overviewTee = projectPoint(hole.tee.position, overview)
+    const overviewGreen = projectPoint(hole.green.center, overview)
+    expect(holeTee.y - holeGreen.y).toBeGreaterThan(280)
+    expect(holeTee.y - holeGreen.y).toBeGreaterThan(overviewTee.y - overviewGreen.y)
   })
 
   it('measures a layup target from the player and on to the green', () => {
