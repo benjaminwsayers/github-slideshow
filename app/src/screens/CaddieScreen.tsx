@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
+import { PinStarIcon } from '../components/PinStarIcon'
 import { SatelliteHole } from '../components/SatelliteHole'
 import { TalkBar, type TalkState } from '../components/TalkBar'
 import type { CourseData, LatLng } from '../course/types'
@@ -85,16 +86,6 @@ function MeasureIcon() {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
       <path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function MicIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-      <rect x="9" y="3.5" width="6" height="11" rx="3" fill="none" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M6.5 11.5a5.5 5.5 0 0 0 11 0" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M12 17v3.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
     </svg>
   )
 }
@@ -355,9 +346,14 @@ export function CaddieScreen({
         {showHeard && heard && !canUndo ? <p className="lg-heard">Heard: {heard}</p> : null}
 
         <div className="lg-actions">
-          <button type="button" className="lg-ask" onClick={askCaddie}>
-            <MicIcon />
-            Ask Caddie
+          <button
+            type="button"
+            className={`lg-ask${talkState === 'listening' || talkState === 'speaking' ? ' listening' : ''}`}
+            onClick={askCaddie}
+            aria-pressed={talkState === 'listening'}
+          >
+            <PinStarIcon />
+            {talkState === 'listening' ? 'Listening…' : 'Ask Caddie'}
           </button>
           <button type="button" className="lg-log" onClick={openLog}>
             <ScoreIcon />

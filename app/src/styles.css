@@ -1014,6 +1014,19 @@ main {
   background: #1F6F4A;
   color: #FCFBF8;
 }
+.lg-ask svg {
+  flex: 0 0 auto;
+  color: #F5F3EE;
+}
+.lg-ask.listening {
+  background: #B85028;
+  outline: 1px solid #B85028;
+  outline-offset: 2px;
+  animation: voice-pulse 1.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-ask.listening { animation: none; }
+}
 .lg-log {
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.18);

@@ -1,9 +1,9 @@
-const CACHE = 'new-mills-caddie-v1'
+const CACHE = 'new-mills-caddie-v2'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
-      cache.addAll(['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png']),
+      cache.addAll(['./', './index.html', './manifest.webmanifest', './favicon.svg', './icon-192.png', './icon-512.png', './apple-touch-icon.png']),
     ),
   )
   self.skipWaiting()
