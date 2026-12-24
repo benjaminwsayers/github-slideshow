@@ -1,4 +1,4 @@
-const CACHE = 'new-mills-caddie-v2'
+const CACHE = 'new-mills-caddie-v3'
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

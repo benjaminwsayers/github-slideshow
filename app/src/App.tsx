@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { missMemoryFromRound, recommendShot } from './caddie/engine'
 import { maybeLlmAdvice } from './caddie/llm'
 import { isTilted } from './caddie/tilt'
+import { CourseMapper } from './components/CourseMapper'
 import { TalkBar, type TalkState } from './components/TalkBar'
 import { loadCourse } from './course/CourseProvider'
 import { newMillsCourseProvider } from './course/NewMillsCourseProvider'
@@ -39,6 +40,12 @@ import { playsLike, type WindObservation } from './wind/playsLike'
 
 type Tab = 'caddie' | 'bag' | 'card' | 'setup'
 
+function mapperRequested(): boolean {
+  const hash = window.location.hash.replace(/^#\/?/, '').toLowerCase()
+  const params = new URLSearchParams(window.location.search)
+  return hash === 'mapper' || params.get('mapper') === '1'
+}
+
 const FAR_YARDS = 3500
 const UNDO_MS = 10_000
 
@@ -50,6 +57,7 @@ interface UndoState {
 export default function App() {
   const [course, setCourse] = useState<CourseData | null>(null)
   const [tab, setTab] = useState<Tab>('caddie')
+  const [mapperOpen, setMapperOpen] = useState(() => mapperRequested())
   const [holeNumber, setHoleNumber] = useState(1)
   const [settings, setSettings] = useState<Settings>(() => loadSettings())
   const [bag, setBag] = useState<Bag>(() => loadBag())
@@ -81,6 +89,16 @@ export default function App() {
 
   useEffect(() => {
     void loadCourse(newMillsCourseProvider).then(setCourse)
+  }, [])
+
+  useEffect(() => {
+    const sync = () => setMapperOpen(mapperRequested())
+    window.addEventListener('hashchange', sync)
+    window.addEventListener('popstate', sync)
+    return () => {
+      window.removeEventListener('hashchange', sync)
+      window.removeEventListener('popstate', sync)
+    }
   }, [])
 
   useEffect(() => {
@@ -229,6 +247,23 @@ export default function App() {
       stopSpeaking()
     }
   }, [])
+
+  if (mapperOpen) {
+    return (
+      <div className="app mapper-mode">
+        <CourseMapper
+          onClose={() => {
+            const url = new URL(window.location.href)
+            url.searchParams.delete('mapper')
+            url.hash = ''
+            window.history.replaceState(null, '', `${url.pathname}${url.search}`)
+            setMapperOpen(false)
+            setTab('setup')
+          }}
+        />
+      </div>
+    )
+  }
 
   if (!course || !hole || !yardages || !like || !hazards) {
     return <div className="boot">Loading New Mills…</div>
@@ -549,6 +584,10 @@ export default function App() {
             onPlayer={setDemoPlayer}
             onWindManual={setWind}
             onClose={() => setTab('caddie')}
+            onOpenMapper={() => {
+              window.location.hash = 'mapper'
+              setMapperOpen(true)
+            }}
           />
         )}
         {tab === 'card' && (

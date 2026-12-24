@@ -17,6 +17,10 @@ npm run build
 
 Hole 2 green mapping is flagged `needs_confirmation` in the source data.
 
+## Course mapper
+
+Open `#mapper` or `?mapper=1` to review and drag tee, fairway, and green pins. `scripts/draft-course.mjs` can draft a course from OpenStreetMap or `--audit` an existing JSON file.
+
 ## Offline / install
 
 The service worker caches the app shell. Add to the iPhone Home Screen from Safari for a standalone PWA. Wind comes from Open-Meteo and is cached for 15 minutes, with a manual override in Demo mode.
