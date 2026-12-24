@@ -45,6 +45,7 @@ interface SettingsSheetProps {
   onPlayer: (point: LatLng) => void
   onWindManual: (wind: WindObservation) => void
   onClose: () => void
+  onOpenMapper?: () => void
 }
 
 export function SettingsSheet({
@@ -58,6 +59,7 @@ export function SettingsSheet({
   onPlayer,
   onWindManual,
   onClose,
+  onOpenMapper,
   embedded = false,
 }: SettingsSheetProps) {
   const hole = course.holes[holeNumber - 1]
@@ -184,6 +186,11 @@ export function SettingsSheet({
             onChange={(event) => onChange({ ...settings, apiKey: event.target.value })}
           />
         </label>
+        {onOpenMapper && (
+          <button type="button" className="mapper-entry" onClick={onOpenMapper}>
+            Course Mapper
+          </button>
+        )}
         <p className="fine-print">{course.attribution}</p>
       </form>
   )
