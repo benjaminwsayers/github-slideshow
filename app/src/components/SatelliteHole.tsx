@@ -2,12 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CourseData, HoleData, LatLng, PolygonFeature } from '../course/types'
 import type { HazardCarry } from '../geo/hazards'
 import { nearbyFairways, nearbyWater } from '../geo/hazards'
+import { yardsBetween } from '../geo/distance'
+import { greenFrontBack } from '../geo/greenYardages'
 import {
   buildHoleView,
   measureFromPlayer,
+  paddingForFraming,
   projectPoint,
   tilesForView,
   unprojectPoint,
+  type HoleFraming,
   type HoleView,
 } from '../geo/holeView'
 import { esriWorldImageryUrl } from '../geo/mercator'
@@ -19,6 +23,8 @@ interface SatelliteHoleProps {
   target: LatLng | null
   bunker: HazardCarry | null
   water: HazardCarry | null
+  framing: HoleFraming
+  measureEnabled: boolean
   onTarget: (point: LatLng | null) => void
 }
 
@@ -45,6 +51,50 @@ function hazardPoint(
   }
   if (hazard.osmId === -1) return null
   return course.features.water.find((item) => item.osmId === hazard.osmId)?.center ?? null
+}
+
+function midpoint(a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number } {
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+}
+
+function perpOffset(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  dist: number,
+): { x: number; y: number } {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const len = Math.hypot(dx, dy) || 1
+  return { x: (-dy / len) * dist, y: (dx / len) * dist }
+}
+
+function ShotPill({ x, y, yards }: { x: number; y: number; yards: number }) {
+  const label = String(yards)
+  const width = Math.max(38, label.length * 11 + 16)
+  return (
+    <g className="sat-shot-pill" transform={`translate(${x}, ${y})`}>
+      <rect
+        x={-width / 2}
+        y="-12"
+        width={width}
+        height="24"
+        rx="12"
+        fill="rgba(16, 18, 16, 0.88)"
+        stroke="#FFFFFF"
+        strokeWidth="1.7"
+      />
+      <text
+        textAnchor="middle"
+        y="5"
+        fill="#FFFFFF"
+        fontSize="13"
+        fontWeight="700"
+        fontFamily="Space Grotesk, Inter, sans-serif"
+      >
+        {label}
+      </text>
+    </g>
+  )
 }
 
 function FallbackShapes({
@@ -82,6 +132,8 @@ export function SatelliteHole({
   target,
   bunker,
   water,
+  framing,
+  measureEnabled,
   onTarget,
 }: SatelliteHoleProps) {
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -107,8 +159,17 @@ export function SatelliteHole({
   }, [])
 
   const view = useMemo(
-    () => buildHoleView(course, hole, player, size.width, size.height),
-    [course, hole, player, size.width, size.height],
+    () =>
+      buildHoleView(
+        course,
+        hole,
+        player,
+        size.width,
+        size.height,
+        paddingForFraming(framing),
+        framing,
+      ),
+    [course, hole, player, size.width, size.height, framing],
   )
   const tiles = useMemo(() => tilesForView(view), [view])
 
@@ -134,8 +195,17 @@ export function SatelliteHole({
   const me = projectPoint(player, view)
   const aim = target ? projectPoint(target, view) : green
   const measured = target ? measureFromPlayer(player, target, hole.green.center) : null
+  const toPin = Math.round(yardsBetween(player, hole.green.center))
   const tilesReady = loaded > 0 && failed < tiles.length
   const showFallback = !tilesReady || failed >= Math.max(1, Math.ceil(tiles.length * 0.6))
+  const greenSpan = useMemo(() => greenFrontBack(player, hole.green), [player, hole.green])
+  const greenFront = projectPoint(greenSpan.front, view)
+  const greenBack = projectPoint(greenSpan.back, view)
+  const greenSide = perpOffset(greenFront, greenBack, 22)
+  const depthStart = { x: greenFront.x + greenSide.x, y: greenFront.y + greenSide.y }
+  const depthEnd = { x: greenBack.x + greenSide.x, y: greenBack.y + greenSide.y }
+  const depthLabel = midpoint(depthStart, depthEnd)
+  const depthTick = perpOffset(greenFront, greenBack, 7)
 
   const hazardTags = [bunker, water]
     .filter((item): item is HazardCarry => item != null)
@@ -145,12 +215,19 @@ export function SatelliteHole({
     })
     .filter((item): item is { item: HazardCarry; xy: { x: number; y: number } } => item != null)
 
+  const firstSeg = target && measured ? midpoint(me, aim) : midpoint(me, green)
+  const firstOff = target ? perpOffset(me, aim, 16) : perpOffset(me, green, 16)
+  const secondSeg = target ? midpoint(aim, green) : null
+  const secondOff = target ? perpOffset(aim, green, 16) : null
+
   return (
     <div
       ref={rootRef}
-      className="sat-hole"
+      className={`sat-hole${measureEnabled ? ' measuring' : ''}`}
       data-tiles-loaded={tilesReady ? 'true' : 'false'}
       data-tile-count={tiles.length}
+      data-measure={measureEnabled ? 'true' : 'false'}
+      data-framing={framing}
     >
       {showFallback && <FallbackShapes course={course} hole={hole} view={view} />}
       <div
@@ -183,6 +260,7 @@ export function SatelliteHole({
         role="img"
         aria-label={`Hole ${hole.number} satellite view`}
         onClick={(event) => {
+          if (!measureEnabled) return
           const rect = event.currentTarget.getBoundingClientRect()
           const x = ((event.clientX - rect.left) / rect.width) * view.width
           const y = ((event.clientY - rect.top) / rect.height) * view.height
@@ -210,11 +288,72 @@ export function SatelliteHole({
             y1={aim.y}
             x2={green.x}
             y2={green.y}
-            stroke="rgba(255,255,255,0.45)"
-            strokeWidth="1.1"
+            stroke="rgba(255,255,255,0.7)"
+            strokeWidth="1.2"
             strokeDasharray="4 5"
           />
         )}
+        <ShotPill
+          x={firstSeg.x + firstOff.x}
+          y={firstSeg.y + firstOff.y}
+          yards={target && measured ? measured.toTarget : toPin}
+        />
+        {target && measured && secondSeg && secondOff && (
+          <ShotPill
+            x={secondSeg.x + secondOff.x}
+            y={secondSeg.y + secondOff.y}
+            yards={measured.toGreen}
+          />
+        )}
+        <g className="sat-green-depth" aria-label={`Green depth ${greenSpan.depthYds} yards`}>
+          <line
+            x1={depthStart.x}
+            y1={depthStart.y}
+            x2={depthEnd.x}
+            y2={depthEnd.y}
+            stroke="rgba(255,255,255,0.88)"
+            strokeWidth="1.2"
+            strokeDasharray="3 4"
+          />
+          <line
+            x1={depthStart.x - depthTick.x}
+            y1={depthStart.y - depthTick.y}
+            x2={depthStart.x + depthTick.x}
+            y2={depthStart.y + depthTick.y}
+            stroke="#FFFFFF"
+            strokeWidth="1.4"
+          />
+          <line
+            x1={depthEnd.x - depthTick.x}
+            y1={depthEnd.y - depthTick.y}
+            x2={depthEnd.x + depthTick.x}
+            y2={depthEnd.y + depthTick.y}
+            stroke="#FFFFFF"
+            strokeWidth="1.4"
+          />
+          <g transform={`translate(${depthLabel.x + greenSide.x * 0.55}, ${depthLabel.y + greenSide.y * 0.55})`}>
+            <rect
+              x="-14"
+              y="-10"
+              width="28"
+              height="20"
+              rx="10"
+              fill="rgba(16, 18, 16, 0.82)"
+              stroke="#FFFFFF"
+              strokeWidth="1.3"
+            />
+            <text
+              textAnchor="middle"
+              y="4"
+              fill="#FFFFFF"
+              fontSize="11"
+              fontWeight="700"
+              fontFamily="Space Grotesk, Inter, sans-serif"
+            >
+              {greenSpan.depthYds}
+            </text>
+          </g>
+        </g>
         {hazardTags.map(({ item, xy }) => (
           <g key={`${item.kind}-${item.osmId}`} transform={`translate(${xy.x}, ${xy.y})`}>
             <rect x="-22" y="-11" width="44" height="18" rx="9" fill="rgba(20,24,21,0.62)" />
@@ -248,15 +387,6 @@ export function SatelliteHole({
             <circle r="16" fill="none" stroke="#FCFBF8" strokeWidth="1.4" />
             <circle r="2.4" fill="#FCFBF8" />
             <path d="M0,-22 V-12 M0,12 V22 M-22,0 H-12 M12,0 H22" stroke="#FCFBF8" strokeWidth="1.3" />
-            <g transform="translate(22, -28)">
-              <rect x="0" y="0" width="78" height="36" rx="10" fill="rgba(20,24,21,0.78)" />
-              <text x="10" y="15" fill="#FCFBF8" fontSize="13" fontFamily="Space Grotesk, sans-serif">
-                {measured.toTarget}
-              </text>
-              <text x="10" y="29" fill="rgba(252,251,248,0.72)" fontSize="11" fontFamily="Inter, sans-serif">
-                {measured.toGreen} to pin
-              </text>
-            </g>
           </g>
         )}
       </svg>

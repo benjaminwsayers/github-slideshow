@@ -29,11 +29,28 @@ export interface HoleView {
   cover: number
 }
 
+export type HoleFraming = 'hole' | 'overview' | 'player'
+
 export const CADDIE_VIEW_PADDING: ViewPadding = {
-  top: 96,
-  right: 28,
-  bottom: 214,
-  left: 122,
+  top: 92,
+  right: 64,
+  bottom: 236,
+  left: 22,
+}
+
+export function paddingForFraming(framing: HoleFraming): ViewPadding {
+  switch (framing) {
+    case 'hole':
+      return CADDIE_VIEW_PADDING
+    case 'overview':
+      return { top: 108, right: 72, bottom: 252, left: 36 }
+    case 'player':
+      return { top: 100, right: 64, bottom: 240, left: 28 }
+    default: {
+      const exhaustive: never = framing
+      return exhaustive
+    }
+  }
 }
 
 function rotateToHole(
@@ -98,17 +115,22 @@ export function buildHoleView(
   player: LatLng,
   width: number,
   height: number,
-  padding: ViewPadding = CADDIE_VIEW_PADDING,
+  padding?: ViewPadding,
+  framing: HoleFraming = 'hole',
 ): HoleView {
-  const origin = {
-    lat: (hole.tee.position.lat + hole.green.center.lat) / 2,
-    lng: (hole.tee.position.lng + hole.green.center.lng) / 2,
-  }
+  const usedPadding = padding ?? paddingForFraming(framing)
+  const origin =
+    framing === 'player'
+      ? player
+      : {
+          lat: (hole.tee.position.lat + hole.green.center.lat) / 2,
+          lng: (hole.tee.position.lng + hole.green.center.lng) / 2,
+        }
   const bearingDeg = bearingDegrees(hole.tee.position, hole.green.center)
-  const usableW = Math.max(120, width - padding.left - padding.right)
-  const usableH = Math.max(160, height - padding.top - padding.bottom)
-  const centerX = padding.left + usableW / 2
-  const centerY = padding.top + usableH / 2
+  const usableW = Math.max(120, width - usedPadding.left - usedPadding.right)
+  const usableH = Math.max(160, height - usedPadding.top - usedPadding.bottom)
+  const centerX = usedPadding.left + usableW / 2
+  const centerY = usedPadding.top + usableH / 2
 
   let minR = 0
   let maxR = 0
@@ -123,8 +145,8 @@ export function buildHoleView(
     maxF = Math.max(maxF, rotated.forward)
   }
 
-  const spanR = Math.max(40, maxR - minR + 36)
-  const spanF = Math.max(80, maxF - minF + 48)
+  const spanR = Math.max(40, maxR - minR + 24)
+  const spanF = Math.max(80, maxF - minF + 32)
   const idealMpp = Math.max(spanR / usableW, spanF / usableH)
   const chosen = chooseZoom(origin.lat, idealMpp)
   const cover = Math.ceil(Math.hypot(width, height) + TILE_SIZE * 2)

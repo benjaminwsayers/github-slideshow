@@ -38,6 +38,7 @@ interface SettingsSheetProps {
   holeNumber: number
   settings: Settings
   wind: WindObservation
+  embedded?: boolean
   onChange: (settings: Settings) => void
   onTee: (tee: TeeColor) => void
   onDemoMode: (on: boolean) => void
@@ -57,16 +58,22 @@ export function SettingsSheet({
   onPlayer,
   onWindManual,
   onClose,
+  embedded = false,
 }: SettingsSheetProps) {
   const hole = course.holes[holeNumber - 1]
-  return (
-    <div className="sheet-backdrop" onClick={onClose}>
-      <form className="sheet" onClick={(event) => event.stopPropagation()} onSubmit={(event) => event.preventDefault()}>
+  const form = (
+      <form
+        className={embedded ? 'panel setup-panel' : 'sheet'}
+        onClick={(event) => event.stopPropagation()}
+        onSubmit={(event) => event.preventDefault()}
+      >
         <div className="sheet-head">
           <h2>Setup</h2>
-          <button type="button" className="pill" onClick={onClose}>
-            Close
-          </button>
+          {!embedded && (
+            <button type="button" className="pill" onClick={onClose}>
+              Close
+            </button>
+          )}
         </div>
 
         <div>
@@ -179,6 +186,13 @@ export function SettingsSheet({
         </label>
         <p className="fine-print">{course.attribution}</p>
       </form>
+  )
+
+  if (embedded) return form
+
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      {form}
     </div>
   )
 }
